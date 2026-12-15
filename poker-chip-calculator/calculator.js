@@ -1,4 +1,5 @@
 'use strict';
+const japanese = document.documentElement.lang === 'ja';
 const form = document.querySelector('#calculator');
 const rows = document.querySelector('#rows');
 const result = document.querySelector('#result');
@@ -12,7 +13,7 @@ for (const [index, [value, count]] of [[1, 100], [5, 100], [25, 50], [100, 50], 
     input.step = 1;
     input.required = true;
     input.value = initial;
-    input.setAttribute('aria-label', label + ', row ' + (index + 1));
+    input.setAttribute('aria-label', japanese ? (index + 1) + '行目の' + (minimum ? '額面' : '手持ち枚数') : label + ', row ' + (index + 1));
     row.insertCell().append(input);
   }
   row.insertCell();
@@ -29,6 +30,12 @@ function calculate() {
     row.cells[3].textContent = count % players;
     points += perPlayer * value;
     chips += perPlayer;
+  }
+  if (japanese) {
+    result.textContent = chips
+      ? '1人分は ' + chips.toLocaleString('ja-JP') + '枚、合計 ' + points.toLocaleString('ja-JP') + '点です。'
+      : '全員に1枚ずつ配れる額面がありません。参加人数と手持ち枚数を確認してください。';
+    return;
   }
   result.textContent = chips ? 'Each player starts with ' + chips.toLocaleString('en-US') + ' chips worth ' + points.toLocaleString('en-US') + ' points.' : 'Too few chips of each value to give every player an identical stack.';
 }

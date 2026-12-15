@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ポーカーチップ配分計算機｜人数と手持ちの枚数から計算</title>
+<meta name="description" content="参加人数とチップの額面・枚数を入力すると、各プレイヤーに配る枚数と合計点、余りが分かります。">
+<link rel="canonical" href="https://qoo98.github.io/poker-chip-calculator/ja/">
+<link rel="alternate" hreflang="ja" href="https://qoo98.github.io/poker-chip-calculator/ja/">
+<link rel="alternate" hreflang="en" href="https://qoo98.github.io/poker-chip-calculator/">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ef;color:#182d26;font:17px/1.5 system-ui,sans-serif}main{max-width:680px;margin:auto;padding:24px 18px 50px}h1{font: bold clamp(2rem,6vw,3.1rem)/1.1 Georgia,serif;margin:.65em 0 .3em}a{color:#155641}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{text-align:center;padding:8px 2px;border-bottom:1px solid #c7d1ca}th{font-size:.85rem}input{font:inherit;width:100%;max-width:92px;padding:7px;border:1px solid #748a7d;border-radius:5px;text-align:center}button,.cta{display:inline-block;font:inherit;padding:10px 15px;border:0;border-radius:6px;background:#195742;color:white;cursor:pointer;text-decoration:none}section{margin-top:24px;padding:18px;background:white;border-radius:10px}#result{font-weight:700}h2{font-size:1.25rem;margin:0}label{font-weight:600}
+</style></head><body><main><a href="/#poker-guide">アプリ一覧</a> · <a lang="en" href="../">English</a><h1>ポーカーチップ配分計算機</h1><p>参加人数と、手元にあるチップの額面・枚数を入力してください。各額面を全員に同じ枚数ずつ配り、端数は取り置きます。</p>
+<form id="calculator"><label for="players">参加人数</label> <input id="players" type="number" min="2" max="100" step="1" required value="6">
+<table><thead><tr><th scope="col">額面</th><th scope="col">手持ち枚数</th><th scope="col">1人分</th><th scope="col">余り</th></tr></thead><tbody id="rows"></tbody></table>
+<button type="submit">配分を計算</button></form><p id="result" role="status"></p><noscript>計算にはJavaScriptを有効にしてください。</noscript>
+<section><h2>トランプはあるけれど、チップがないときは？</h2><p>アプリ「ポーカーチップ計算機」なら、スマホ1台で全員のベットと持ち点を記録できます。最初のゲームの前に持ち点とブラインドを設定します。</p><a class="cta" href="https://apps.apple.com/jp/app/id1639024196?pt=125275625&amp;ct=poker_stack_20261215&amp;mt=8">日本のApp Storeで見る</a></section></main><script src="../calculator.js"></script></body></html>
