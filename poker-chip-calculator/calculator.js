@@ -23,9 +23,22 @@ function calculate() {
   const players = document.querySelector('#players').valueAsNumber;
   let points = 0;
   let chips = 0;
+  const groups = new Map();
   for (const row of rows.rows) {
     const [value, count] = Array.from(row.querySelectorAll('input'), input => input.valueAsNumber);
+    if (!groups.has(value)) groups.set(value, { count: 0, rows: [] });
+    const group = groups.get(value);
+    group.count += count;
+    group.rows.push(row);
+  }
+  for (const [value, group] of groups) {
+    const [row, ...otherRows] = group.rows;
+    const count = group.count;
     const perPlayer = Math.floor(count / players);
+    for (const other of otherRows) {
+      other.cells[2].textContent = japanese ? '上の同額面に合算' : 'Combined above';
+      other.cells[3].textContent = '—';
+    }
     row.cells[2].textContent = perPlayer;
     row.cells[3].textContent = count % players;
     points += perPlayer * value;
