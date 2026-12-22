@@ -23,10 +23,13 @@
   const title = card.querySelector('h2');
   const store = card.querySelector('.cta').parentElement;
   const daily = () => Math.floor((Date.now()+9*3600000)/86400000)*41 % games.length;
+  const series=card.hasAttribute('data-series');
+  let seed, results;
   function render(index) {
     const {old,a,b,open,answer} = games[index];
     const id = 'x3-' + (index+1);
-    const url = 'https://qoo98.github.io/#'+id;
+    const url = series ? 'https://qoo98.github.io/marubatsu/#five-'+(seed+1) : 'https://qoo98.github.io/#'+id;
+    let solved=false;
     const prompt = node('p','あなたは×。どこに置けば今すぐ勝てる？ 点線の×（'+names[old]+'）は次の手で消えます。');
     const board = node('div','');
     board.className='puzzle';
@@ -35,9 +38,20 @@
     for (const n of cells) {
       if (open.includes(n)) {
         const choice = button('ABC'[open.indexOf(n)],()=>{
+          if(series && solved) return;
+          if(series && results.length===round){ results.push(n===answer); card.querySelector(".eyebrow").textContent="第"+(round+1)+"問 / 5問 · 初回正解 "+results.filter(Boolean).length+"問"; }
           board.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===choice)));
           status.textContent = n===answer ? '正解！ '+[a,b,n].sort().map(v=>names[v]).join('・')+'に×が並びます。' :
             wins([old,a,b,n]) ? '惜しい！ 点線の×が消えるので、その列はそろいません。' : 'もう一度！ 点線以外の×を結ぶ列を探してみて。';
+          if(series && n===answer){
+            solved=true;
+            board.querySelectorAll('button').forEach(el=>el.disabled=true);
+            if(round<4) actions.prepend(button('次の問題',()=>render((seed+results.length*41)%games.length)));
+            else {
+              status.textContent+=' 初回正解は5問中'+results.filter(Boolean).length+'問！';
+              actions.prepend(button('もう一度',route));
+            }
+          }
         });
         choice.setAttribute('aria-label',choice.textContent+' '+names[n]);
         board.append(choice);
@@ -52,10 +66,12 @@
     actions.className='actions';
     const feedback=node('div','');
     feedback.setAttribute('role','status');
-    actions.append(button('次の問題',()=>{
+    const round=series?results.length:0;
+    if(!series) actions.append(button('次の問題',()=>{
       location.hash='x3-'+((index+41)%games.length+1);
-    }),button('同じ問題をコピー',async()=>{
-      const text='消える○×、次の一手で勝てるのはどこ？ '+url;
+    }));
+    actions.append(button(series?'同じ5問をコピー':'同じ問題をコピー',async()=>{
+      const text=(series && solved && round===4?'消える○×、初回正解は5問中'+results.filter(Boolean).length+'問！ 同じ5問に挑戦 → ':'消える○×、次の一手で勝てるのはどこ？ ')+url;
       try {
         await navigator.clipboard.writeText(text);
         feedback.textContent='答えを含まないリンクをコピーしました。';
@@ -70,10 +86,18 @@
       }
     }));
     while(title.nextElementSibling!==store) title.nextElementSibling.remove();
-    card.querySelector('.eyebrow').textContent=(index===daily()?'今日の一手':'一手クイズ')+' · 第'+(index+1)+'問';
+    card.querySelector('.eyebrow').textContent=series?'第'+(round+1)+'問 / 5問 · 初回正解 '+results.filter(Boolean).length+'問':(index===daily()?'今日の一手':'一手クイズ')+' · 第'+(index+1)+'問';
     store.before(prompt,board,status,actions,feedback);
   }
   function route() {
+    if(series){
+      const fixed=/^#five-([1-9]\d{0,3})$/.exec(location.hash);
+      seed=fixed && +fixed[1]<=games.length ? +fixed[1]-1 : (daily()*5)%games.length;
+      results=[];
+      if(fixed) document.querySelector('h1').textContent='消える○×ゲーム｜共有の5問';
+      render(seed);
+      return;
+    }
     const match=/^#x3-([1-9]\d{0,4})$/.exec(location.hash);
     if (match && +match[1]<=games.length) {
       render(+match[1]-1);
