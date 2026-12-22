@@ -15,7 +15,7 @@ table{width:100%;table-layout:fixed;border-spacing:4px 8px}
 th{font-size:14px}
 th:first-child{width:12%}
 th:nth-child(2){width:36%}
-input{width:100%;text-align:right;border:1px solid #849f96;background:white;border-radius:8px;font:inherit;padding:11px 6px}
+input[type=number]{width:100%;text-align:right;border:1px solid #849f96;background:white;border-radius:8px;font:inherit;padding:11px 6px}
 input:focus{outline:3px solid #289c78}
 output,section{display:block;padding:20px;border-radius:16px}
 output{background:#104c40;color:white;margin:10px 0;font-weight:600}
@@ -34,10 +34,11 @@ button{border:0;background:transparent;color:#00664f;text-decoration:underline;p
 <thead><tr><th>先</th><th>時給（円）</th><th>時間</th><th>分</th></tr></thead>
 <tbody></tbody>
 </table>
+<label style="display:block;padding:10px 0"><input type="checkbox" id="repeat"> 同じシフトで4週間働く場合も計算</label>
 <button type="reset">入力をクリア</button>
 <output aria-live="polite">入力すると週収の目安と合計時間が表示されます。</output>
 </form>
-<small>時給 × 実働時間の合計を円単位で四捨五入します。割増・手当や税金などの控除は含みません。入力値はこのページ内で計算し、外部に送信しません。</small>
+<small>時給 × 実働時間の合計を円単位で四捨五入します。4週間分は丸める前の週収を4倍します。割増・手当や税金などの控除は含みません。入力値はこのページ内で計算し、外部に送信しません。</small>
 <section>
 <h2>来週からはシフト表でまとめて確認</h2>
 <p id="offer"></p>
@@ -100,6 +101,20 @@ function update() {
   const amount = document.createElement('strong');
   amount.textContent = '週 ' + Math.round(weightedMinutes / 60).toLocaleString('ja-JP') + '円';
   result.append(amount);
+  if (document.querySelector('#repeat').checked) {
+    const total = document.createElement('div');
+    total.textContent = '同じ勤務を4週間続けた場合（28日間）';
+    const gross = document.createElement('strong');
+    gross.textContent = Math.round(weightedMinutes * 4 / 60).toLocaleString('ja-JP') + '円';
+    total.append(gross);
+    const duration = minutes * 4;
+    total.append(Math.floor(duration / 60) + '時間' + duration % 60 + '分 · 月収とは異なります');
+    result.append(total);
+    offer.textContent = '毎週同じ曜日・時間に働くなら、バイト20の有料プランPremiumでシフトを毎週繰り返し登録できます。' +
+      (jobs === 3 ? '3か所の管理にもPremiumが必要です。' : '1件ずつの登録なら勤務先2か所まで無料です。') +
+      ' iPhone・iPad対応。';
+    return;
+  }
   if (jobs === 3) offer.textContent = '3つの勤務先をまとめて管理するには、バイト20の有料プランPremiumが必要です。勤務先2つまで無料で試せます。iPhone・iPad対応。';
 }
 form.addEventListener('input', update);
