@@ -3,6 +3,35 @@ const japanese = document.documentElement.lang === 'ja';
 const form = document.querySelector('#calculator');
 const rows = document.querySelector('#rows');
 const result = document.querySelector('#result');
+const copy = document.createElement('button');
+copy.type = 'button';
+copy.textContent = japanese ? '配分表とリンクをコピー' : 'Copy stacks and calculator link';
+const summary = document.createElement('textarea');
+summary.readOnly = true;
+summary.rows = 8;
+summary.style.width = '100%';
+summary.setAttribute('aria-label', copy.textContent);
+const feedback = document.createElement('p');
+feedback.setAttribute('role', 'status');
+result.after(copy, feedback, summary);
+function clearCopy() {
+  copy.style.display = 'none';
+  summary.hidden = true;
+  summary.value = '';
+  feedback.textContent = '';
+}
+copy.addEventListener('click', async () => {
+  const text = summary.value;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (summary.value === text) feedback.textContent = japanese ? 'コピーしました' : 'Copied';
+  } catch {
+    if (summary.value !== text) return;
+    feedback.textContent = japanese ? '下の配分表を選択してコピーしてください。' : 'Select and copy the text below.';
+    summary.hidden = false;
+    summary.select();
+  }
+});
 for (const [index, [value, count]] of [[1, 100], [5, 100], [25, 50], [100, 50], [500, 0]].entries()) {
   const row = rows.insertRow();
   for (const [label, minimum, initial] of [['Chip value', 1, value], ['Chips in set', 0, count]]) {
@@ -20,6 +49,8 @@ for (const [index, [value, count]] of [[1, 100], [5, 100], [25, 50], [100, 50], 
   row.insertCell();
 }
 function calculate() {
+  clearCopy();
+  const lines = [];
   const players = document.querySelector('#players').valueAsNumber;
   let points = 0;
   let chips = 0;
@@ -35,6 +66,7 @@ function calculate() {
     const [row, ...otherRows] = group.rows;
     const count = group.count;
     const perPlayer = Math.floor(count / players);
+    if (perPlayer) lines.push(japanese ? value + '点 × ' + perPlayer + '枚' : perPlayer + ' × ' + value);
     for (const other of otherRows) {
       other.cells[2].textContent = japanese ? '上の同額面に合算' : 'Combined above';
       other.cells[3].textContent = '—';
@@ -43,6 +75,12 @@ function calculate() {
     row.cells[3].textContent = count % players;
     points += perPlayer * value;
     chips += perPlayer;
+  }
+  if (chips) {
+    const title = japanese ? players + '人での配分（1人分）' : 'Stack per player (' + players + ' players)';
+    const link = 'https://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : '');
+    summary.value = [title, ...lines, japanese ? '合計 ' + points + '点' : 'Total: ' + points + ' points', link].join('\n');
+    copy.style.display = '';
   }
   if (japanese) {
     result.textContent = chips
@@ -53,6 +91,7 @@ function calculate() {
   result.textContent = chips ? 'Each player starts with ' + chips.toLocaleString('en-US') + ' chips worth ' + points.toLocaleString('en-US') + ' points.' : 'Too few chips of each value to give every player an identical stack.';
 }
 form.addEventListener('input', () => {
+  clearCopy();
   result.textContent = '';
   for (const row of rows.rows) {
     row.cells[2].textContent = '—';
