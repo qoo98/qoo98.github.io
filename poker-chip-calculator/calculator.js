@@ -119,5 +119,65 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   calculate();
 });
-window.addEventListener('hashchange', restoreStack);
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#chipless')) restoreStack(); });
 restoreStack();
+
+// Point-only games without a physical chip set.
+const setup = document.querySelector('#setup');
+if (setup) {
+  const game = document.querySelector('#game');
+  const notice = document.querySelector('#notice');
+  const depth = document.querySelector('#depth');
+  let shareText;
+  function choose(bb) {
+    for (const button of depth.children) {
+      button.setAttribute('aria-pressed', String(Number(button.value) === bb));
+    }
+    game.textContent = japanese
+      ? '1人 ' + bb * 10 + '点スタート。スモールブラインド 5点、ビッグブラインド 10点。'
+      : 'Start with ' + bb * 10 + ' points each. Small blind 5, big blind 10.';
+    const fragment = '#chipless-' + bb;
+    shareText = game.textContent + '\nhttps://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : '') + fragment;
+    notice.textContent = '';
+    languageLink.hash = fragment;
+  }
+  for (const bb of [50,100,200]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = bb;
+    button.textContent = bb + ' BB';
+    button.onclick = () => choose(bb);
+    depth.append(button);
+  }
+  function openSetup() {
+    const match = /^#chipless-(50|100|200)$/.exec(location.hash);
+    if (match) choose(Number(match[1]));
+    if (match || location.hash === '#chipless') setup.parentElement.scrollIntoView();
+  }
+  document.querySelector('#invite').onclick = async () => {
+    const value = shareText;
+    try {
+      await navigator.clipboard.writeText(value);
+      if (value === shareText) notice.textContent = japanese ? 'コピーしました' : 'Copied';
+    } catch {
+      if (value === shareText) {
+        const box = document.createElement('textarea');
+        box.readOnly = true;
+        box.rows = 5;
+        box.style.width = '100%';
+        box.value = value;
+        box.setAttribute('aria-label', japanese ? '設定とリンク' : 'Settings and link');
+        notice.replaceChildren(box);
+        box.select();
+      }
+    }
+  };
+  setup.hidden = false;
+  if (!location.hash.startsWith('#chipless')) {
+    const hash = languageLink.hash;
+    choose(100);
+    languageLink.hash = hash;
+  } else choose(100);
+  openSetup();
+  window.addEventListener('hashchange', openSetup);
+}
