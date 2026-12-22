@@ -41,14 +41,30 @@ for (const [index, [value, count]] of [[1, 100], [5, 100], [25, 50], [100, 50], 
     input.max = 100000;
     input.step = 1;
     input.required = true;
-    input.value = initial;
+    input.defaultValue = initial;
     input.setAttribute('aria-label', japanese ? (index + 1) + '行目の' + (minimum ? '額面' : '手持ち枚数') : label + ', row ' + (index + 1));
     row.insertCell().append(input);
   }
   row.insertCell();
   row.insertCell();
 }
+const fields = Array.from(form.querySelectorAll('input'));
+const languageLink = document.querySelector('a[lang]');
+function restoreStack() {
+  const parts = location.hash.slice(7).split(',');
+  const valid = location.hash.startsWith('#stack=') && parts.length === fields.length &&
+    parts.every((part, index) => /^[0-9]{1,6}$/.test(part) &&
+      Number(part) >= Number(fields[index].min) && Number(part) <= Number(fields[index].max));
+  if (!valid) {
+    form.reset();
+  } else {
+    fields.forEach((field, index) => { field.value = parts[index]; });
+  }
+  calculate();
+}
 function calculate() {
+  const fragment = '#stack=' + fields.map(field => field.valueAsNumber).join(',');
+  languageLink.hash = fragment;
   clearCopy();
   const lines = [];
   const players = document.querySelector('#players').valueAsNumber;
@@ -79,7 +95,7 @@ function calculate() {
   if (chips) {
     const title = japanese ? players + '人での配分（1人分）' : 'Stack per player (' + players + ' players)';
     const link = 'https://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : '');
-    summary.value = [title, ...lines, japanese ? '合計 ' + points + '点' : 'Total: ' + points + ' points', link].join('\n');
+    summary.value = [title, ...lines, japanese ? '合計 ' + points + '点' : 'Total: ' + points + ' points', link + fragment].join('\n');
     copy.style.display = '';
   }
   if (japanese) {
@@ -92,6 +108,7 @@ function calculate() {
 }
 form.addEventListener('input', () => {
   clearCopy();
+  languageLink.hash = '';
   result.textContent = '';
   for (const row of rows.rows) {
     row.cells[2].textContent = '—';
@@ -102,4 +119,5 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   calculate();
 });
-calculate();
+window.addEventListener('hashchange', restoreStack);
+restoreStack();
