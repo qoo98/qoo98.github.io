@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>掛け持ちバイトの週収・勤務時間計算｜3か所まで無料で合計</title>
-<meta name="description" content="勤務先ごとの時給と週の実働時間を分単位で入力。掛け持ちバイトの週収の目安と合計時間をその場で計算できます。登録不要。">
+<meta name="description" content="開始・終了時刻から休憩を引いて週の実働時間を計算。日をまたぐ勤務にも対応。掛け持ちバイトの週収の目安と合計時間をその場で計算できます。登録不要。">
 <link rel="canonical" href="https://qoo98.github.io/shift-total/">
 <style>
 *{box-sizing:border-box}
@@ -24,12 +24,30 @@ section{margin-top:28px;background:white}
 small{display:block;color:#445b53}
 .cta{display:inline-block;background:#11634d;color:white;border-radius:10px;text-decoration:none;padding:12px 16px;font-weight:600}
 button{border:0;background:transparent;color:#00664f;text-decoration:underline;padding:10px;font:inherit;cursor:pointer}
+details{background:white;padding:14px;border-radius:14px}summary{font-weight:bold;cursor:pointer}
+.times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.times input,.times select{display:block;width:100%;min-width:0;font:inherit;border:1px solid #849f96;border-radius:8px;background:white;padding:8px;color:#163f35}
+button:disabled{opacity:.55;cursor:default}
 </style>
 <main>
 <a href="/">Qoo98 アプリ一覧</a>
 <h1>掛け持ちバイトの週収計算</h1>
 <p>勤務先ごとに時給と、休憩を除いた今週の実働時間を入力してください。空欄の行は使いません。</p>
 <form autocomplete="off">
+<details id="helper">
+<summary>出勤・退勤時刻から実働を計算する</summary>
+<small>同じ時間帯で働く日をまとめて計算。退勤が出勤より早い場合は翌日扱いです。</small>
+<div class="times">
+<label>出勤<input type="time" id="start"></label>
+<label>退勤<input type="time" id="end"></label>
+<label>休憩（分／日）<input type="number" id="pause" value="0" min="0" max="1439" required inputmode="numeric"></label>
+<label>週の勤務日数<input type="number" id="days" value="1" min="1" max="7" required inputmode="numeric"></label>
+<label>反映先<select id="job"><option>A</option><option>B</option><option>C</option></select></label>
+</div>
+<p role="status" id="preview"></p>
+<button type="button" class="cta" id="apply" disabled>実働を反映</button>
+<small>反映後に時刻を変えたら、もう一度反映してください。時給は下の表で入力します。</small>
+</details>
 <table>
 <thead><tr><th>先</th><th>時給（円）</th><th>時間</th><th>分</th></tr></thead>
 <tbody></tbody>
@@ -117,7 +135,38 @@ function update() {
   }
   if (jobs === 3) offer.textContent = '3つの勤務先をまとめて管理するには、バイト20の有料プランPremiumが必要です。勤務先2つまで無料で試せます。iPhone・iPad対応。';
 }
-form.addEventListener('input', update);
+const byId=id=>document.getElementById(id);
+const helper=byId('helper'), apply=byId('apply'), preview=byId('preview');
+function calcShift(){
+  const start=byId('start').valueAsNumber/60000,end=byId('end').valueAsNumber/60000;
+  const pause=byId('pause'),days=byId('days');
+  const row=table.rows[byId('job').selectedIndex];
+  const [,h,m]=row.querySelectorAll('input');
+  apply.disabled=true;
+  apply.textContent='勤務先'+byId('job').value+'の時間を'+(h.value||m.value?'置き換える':'反映');
+  if(!Number.isInteger(start)||!Number.isInteger(end))return preview.textContent='出勤と退勤を入力してください。';
+  if(start===end)return preview.textContent='出勤と退勤が同じです。時刻を確認してください。';
+  if(!pause.validity.valid||!days.validity.valid)return preview.textContent='休憩は0〜1439分、勤務日数は1〜7日の整数で入力してください。';
+  const net=(end-start+1440)%1440-pause.valueAsNumber;
+  if(net<=0)return preview.textContent='休憩が勤務時間以上です。';
+  const total=net*days.valueAsNumber;
+  const duration=n=>Math.floor(n/60)+'時間'+n%60+'分';
+  preview.textContent=(end<start?'翌日退勤 · ':'')+'1日 '+duration(net)+' ／ 週 '+duration(total);
+  apply.disabled=false;
+  return {h,m,total};
+}
+apply.onclick=()=>{
+  const shift=calcShift();
+  if(apply.disabled)return;
+  shift.h.value=Math.floor(shift.total/60);
+  shift.m.value=shift.total%60;
+  update();
+  calcShift();
+  preview.textContent+='（勤務先'+byId('job').value+'に反映済み）';
+};
+form.addEventListener('input',e=>{calcShift();if(!helper.contains(e.target))update()});
+form.addEventListener('reset',()=>setTimeout(calcShift,0));
+calcShift();
 form.addEventListener('reset', () => setTimeout(update, 0));
 form.addEventListener('submit', event => event.preventDefault());
 update();
