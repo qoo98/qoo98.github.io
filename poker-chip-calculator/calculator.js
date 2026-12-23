@@ -1,11 +1,12 @@
 'use strict';
+const italian = document.documentElement.lang === 'it';
 const japanese = document.documentElement.lang === 'ja';
 const form = document.querySelector('#calculator');
 const rows = document.querySelector('#rows');
 const result = document.querySelector('#result');
 const copy = document.createElement('button');
 copy.type = 'button';
-copy.textContent = japanese ? '配分表とリンクをコピー' : 'Copy stacks and calculator link';
+copy.textContent = japanese ? '配分表とリンクをコピー' : italian ? 'Copia la distribuzione e il link' : 'Copy stacks and calculator link';
 const summary = document.createElement('textarea');
 summary.readOnly = true;
 summary.rows = 8;
@@ -24,10 +25,10 @@ copy.addEventListener('click', async () => {
   const text = summary.value;
   try {
     await navigator.clipboard.writeText(text);
-    if (summary.value === text) feedback.textContent = japanese ? 'コピーしました' : 'Copied';
+    if (summary.value === text) feedback.textContent = japanese ? 'コピーしました' : italian ? 'Copiato' : 'Copied';
   } catch {
     if (summary.value !== text) return;
-    feedback.textContent = japanese ? '下の配分表を選択してコピーしてください。' : 'Select and copy the text below.';
+    feedback.textContent = japanese ? '下の配分表を選択してコピーしてください。' : italian ? 'Seleziona e copia il testo qui sotto.' : 'Select and copy the text below.';
     summary.hidden = false;
     summary.select();
   }
@@ -42,14 +43,17 @@ for (const [index, [value, count]] of [[1, 100], [5, 100], [25, 50], [100, 50], 
     input.step = 1;
     input.required = true;
     input.defaultValue = initial;
-    input.setAttribute('aria-label', japanese ? (index + 1) + '行目の' + (minimum ? '額面' : '手持ち枚数') : label + ', row ' + (index + 1));
+    input.setAttribute('aria-label', japanese ? (index + 1) + '行目の' + (minimum ? '額面' : '手持ち枚数') : italian ? (minimum ? 'Valore' : 'Quantità') + ', riga ' + (index + 1) : label + ', row ' + (index + 1));
     row.insertCell().append(input);
   }
   row.insertCell();
   row.insertCell();
 }
 const fields = Array.from(form.querySelectorAll('input'));
-const languageLink = document.querySelector('a[lang]');
+const languages = document.querySelectorAll('a[lang]');
+function setLanguageHash(hash) {
+  languages.forEach(link => { link.hash = hash; });
+}
 function restoreStack() {
   const parts = location.hash.slice(7).split(',');
   const valid = location.hash.startsWith('#stack=') && parts.length === fields.length &&
@@ -64,7 +68,7 @@ function restoreStack() {
 }
 function calculate() {
   const fragment = '#stack=' + fields.map(field => field.valueAsNumber).join(',');
-  languageLink.hash = fragment;
+  setLanguageHash(fragment);
   clearCopy();
   const lines = [];
   const players = document.querySelector('#players').valueAsNumber;
@@ -84,7 +88,7 @@ function calculate() {
     const perPlayer = Math.floor(count / players);
     if (perPlayer) lines.push(japanese ? value + '点 × ' + perPlayer + '枚' : perPlayer + ' × ' + value);
     for (const other of otherRows) {
-      other.cells[2].textContent = japanese ? '上の同額面に合算' : 'Combined above';
+      other.cells[2].textContent = japanese ? '上の同額面に合算' : italian ? 'Somma sopra' : 'Combined above';
       other.cells[3].textContent = '—';
     }
     row.cells[2].textContent = perPlayer;
@@ -93,10 +97,14 @@ function calculate() {
     chips += perPlayer;
   }
   if (chips) {
-    const title = japanese ? players + '人での配分（1人分）' : 'Stack per player (' + players + ' players)';
-    const link = 'https://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : '');
-    summary.value = [title, ...lines, japanese ? '合計 ' + points + '点' : 'Total: ' + points + ' points', link + fragment].join('\n');
+    const title = japanese ? players + '人での配分（1人分）' : italian ? 'Fiches a testa (' + players + ' giocatori)' : 'Stack per player (' + players + ' players)';
+    const link = 'https://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : italian ? 'it/' : '');
+    summary.value = [title, ...lines, japanese ? '合計 ' + points + '点' : italian ? 'Totale: ' + points + ' punti' : 'Total: ' + points + ' points', link + fragment].join('\n');
     copy.style.display = '';
+  }
+  if (italian) {
+    result.textContent = chips ? 'Ogni giocatore riceve ' + chips.toLocaleString('it-IT') + ' fiches per un totale di ' + points.toLocaleString('it-IT') + ' punti.' : 'Non ci sono abbastanza fiches dello stesso valore per distribuirle a tutti.';
+    return;
   }
   if (japanese) {
     result.textContent = chips
@@ -108,7 +116,7 @@ function calculate() {
 }
 form.addEventListener('input', () => {
   clearCopy();
-  languageLink.hash = '';
+  setLanguageHash('');
   result.textContent = '';
   for (const row of rows.rows) {
     row.cells[2].textContent = '—';
@@ -136,15 +144,15 @@ if (setup) {
     const big = 10000 / bb;
     const label = japanese
       ? '1人10,000点（' + bb + ' BB）。開始時のスモールブラインド ' + big/2 + '点、ビッグブラインド ' + big + '点。'
-      : '10,000 points each (' + bb + ' BB). Starting blinds: small ' + big/2 + ', big ' + big + '.';
+      : italian ? '10.000 punti a testa (' + bb + ' BB). Piccolo buio: ' + big/2 + ', grande buio: ' + big + '.' : '10,000 points each (' + bb + ' BB). Starting blinds: small ' + big/2 + ', big ' + big + '.';
     const old = japanese
       ? '旧リンクの設定は1人' + bb*10 + '点、ブラインド5点・10点です。以下は同じBB数でアプリ用に換算した例です。'
-      : 'Original link: ' + bb*10 + ' points each, blinds 5/10. Equivalent depth for the app: ';
+      : italian ? 'Link originale: ' + bb*10 + ' punti a testa, bui 5/10. Equivalente per l’app: ' : 'Original link: ' + bb*10 + ' points each, blinds 5/10. Equivalent depth for the app: ';
     game.textContent = (legacy ? old : '') + label;
     const fragment = '#chipless-10k-' + bb;
-    shareText = label + '\nhttps://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : '') + fragment;
+    shareText = label + '\nhttps://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : italian ? 'it/' : '') + fragment;
     notice.textContent = '';
-    languageLink.hash = fragment;
+    setLanguageHash(fragment);
   }
   for (const bb of [50,100,200]) {
     const button = document.createElement('button');
@@ -163,7 +171,7 @@ if (setup) {
     const value = shareText;
     try {
       await navigator.clipboard.writeText(value);
-      if (value === shareText) notice.textContent = japanese ? 'コピーしました' : 'Copied';
+      if (value === shareText) notice.textContent = japanese ? 'コピーしました' : italian ? 'Copiato' : 'Copied';
     } catch {
       if (value === shareText) {
         const box = document.createElement('textarea');
@@ -171,7 +179,7 @@ if (setup) {
         box.rows = 5;
         box.style.width = '100%';
         box.value = value;
-        box.setAttribute('aria-label', japanese ? '設定とリンク' : 'Settings and link');
+        box.setAttribute('aria-label', japanese ? '設定とリンク' : italian ? 'Impostazioni e link' : 'Settings and link');
         notice.replaceChildren(box);
         box.select();
       }
@@ -179,9 +187,9 @@ if (setup) {
   };
   setup.hidden = false;
   if (!location.hash.startsWith('#chipless')) {
-    const hash = languageLink.hash;
+    const hash = languages[0].hash;
     choose(50);
-    languageLink.hash = hash;
+    setLanguageHash(hash);
   } else choose(50);
   openSetup();
   window.addEventListener('hashchange', openSetup);
