@@ -15,7 +15,36 @@ summary.setAttribute('aria-label', copy.textContent);
 const feedback = document.createElement('p');
 feedback.setAttribute('role', 'status');
 result.after(copy, feedback, summary);
+function shareButton(anchor, read, status, label) {
+  if (typeof navigator.share !== 'function') return null;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.style.margin = '6px 8px 6px 0';
+  button.onclick = async () => {
+    const payload = read();
+    if (!payload) return;
+    const lines = payload.split('\n');
+    const url = lines.pop();
+    status.textContent = '';
+    button.disabled = true;
+    try {
+      await navigator.share({text: lines.join('\n'), url});
+    } catch (error) {
+      if (error.name !== 'AbortError' && payload === read()) {
+        status.textContent = japanese ? 'コピーして共有できます。' : italian ? 'Usa il pulsante Copia.' : 'Use the copy button instead.';
+      }
+    } finally {
+      button.disabled = false;
+    }
+  };
+  anchor.before(button);
+  return button;
+}
+const shareStack = shareButton(copy, () => summary.value, feedback,
+  japanese ? '配分表を共有' : italian ? 'Condividi la distribuzione' : 'Share stacks');
 function clearCopy() {
+  if (shareStack) shareStack.style.display = 'none';
   copy.style.display = 'none';
   summary.hidden = true;
   summary.value = '';
@@ -51,11 +80,25 @@ for (const [index, [value, count]] of [[1, 100], [5, 100], [25, 50], [100, 50], 
 }
 const fields = Array.from(form.querySelectorAll('input'));
 const languages = document.querySelectorAll('a[lang]');
+const setupHash = () => location.hash.replace(/&invite=1$/, '');
+const store = document.querySelector('#chipless a[href*="id1639024196"]');
+const standardURL = store && store.href;
+let invited = false;
+function updateSource() {
+  if (location.hash !== '#chipless') invited = /^#(?:stack=\d+(?:,\d+){10}|chipless-10k-(?:50|100|200))&invite=1$/.test(location.hash);
+  if (!store) return;
+  const url = new URL(standardURL);
+  if (invited) url.searchParams.set('ct', 'poker_invite_20261224');
+  store.href = url.href;
+}
+updateSource();
+window.addEventListener('hashchange', updateSource);
 function setLanguageHash(hash) {
+  if (hash && invited) hash += '&invite=1';
   languages.forEach(link => { link.hash = hash; });
 }
 function restoreStack() {
-  const parts = location.hash.slice(7).split(',');
+  const parts = setupHash().slice(7).split(',');
   const valid = location.hash.startsWith('#stack=') && parts.length === fields.length &&
     parts.every((part, index) => /^[0-9]{1,6}$/.test(part) &&
       Number(part) >= Number(fields[index].min) && Number(part) <= Number(fields[index].max));
@@ -99,7 +142,8 @@ function calculate() {
   if (chips) {
     const title = japanese ? players + '人での配分（1人分）' : italian ? 'Fiches a testa (' + players + ' giocatori)' : 'Stack per player (' + players + ' players)';
     const link = 'https://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : italian ? 'it/' : '');
-    summary.value = [title, ...lines, japanese ? '合計 ' + points + '点' : italian ? 'Totale: ' + points + ' punti' : 'Total: ' + points + ' points', link + fragment].join('\n');
+    summary.value = [title, ...lines, japanese ? '合計 ' + points + '点' : italian ? 'Totale: ' + points + ' punti' : 'Total: ' + points + ' points', link + fragment + '&invite=1'].join('\n');
+    if (shareStack) shareStack.style.display = '';
     copy.style.display = '';
   }
   if (italian) {
@@ -150,7 +194,7 @@ if (setup) {
       : italian ? 'Link originale: ' + bb*10 + ' punti a testa, bui 5/10. Equivalente per l’app: ' : 'Original link: ' + bb*10 + ' points each, blinds 5/10. Equivalent depth for the app: ';
     game.textContent = (legacy ? old : '') + label;
     const fragment = '#chipless-10k-' + bb;
-    shareText = label + '\nhttps://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : italian ? 'it/' : '') + fragment;
+    shareText = label + '\nhttps://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : italian ? 'it/' : '') + fragment + '&invite=1';
     notice.textContent = '';
     setLanguageHash(fragment);
   }
@@ -163,7 +207,7 @@ if (setup) {
     depth.append(button);
   }
   function openSetup() {
-    const match = /^#chipless-(10k-)?(50|100|200)$/.exec(location.hash);
+    const match = /^#chipless-(10k-)?(50|100|200)$/.exec(setupHash());
     if (match) choose(Number(match[2]), !match[1]);
     if (match || location.hash === '#chipless') setup.parentElement.scrollIntoView();
   }
@@ -185,9 +229,11 @@ if (setup) {
       }
     }
   };
+  shareButton(document.querySelector('#invite'), () => shareText, notice,
+    japanese ? '開始設定を共有' : italian ? 'Condividi i bui' : 'Share starting blinds');
   setup.hidden = false;
   if (!location.hash.startsWith('#chipless')) {
-    const hash = languages[0].hash;
+    const hash = languages[0].hash.replace(/&invite=1$/, '');
     choose(50);
     setLanguageHash(hash);
   } else choose(50);
