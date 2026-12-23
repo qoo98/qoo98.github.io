@@ -129,15 +129,20 @@ if (setup) {
   const notice = document.querySelector('#notice');
   const depth = document.querySelector('#depth');
   let shareText;
-  function choose(bb) {
+  function choose(bb, legacy=false) {
     for (const button of depth.children) {
       button.setAttribute('aria-pressed', String(Number(button.value) === bb));
     }
-    game.textContent = japanese
-      ? '1人 ' + bb * 10 + '点スタート。スモールブラインド 5点、ビッグブラインド 10点。'
-      : 'Start with ' + bb * 10 + ' points each. Small blind 5, big blind 10.';
-    const fragment = '#chipless-' + bb;
-    shareText = game.textContent + '\nhttps://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : '') + fragment;
+    const big = 10000 / bb;
+    const label = japanese
+      ? '1人10,000点（' + bb + ' BB）。開始時のスモールブラインド ' + big/2 + '点、ビッグブラインド ' + big + '点。'
+      : '10,000 points each (' + bb + ' BB). Starting blinds: small ' + big/2 + ', big ' + big + '.';
+    const old = japanese
+      ? '旧リンクの設定は1人' + bb*10 + '点、ブラインド5点・10点です。以下は同じBB数でアプリ用に換算した例です。'
+      : 'Original link: ' + bb*10 + ' points each, blinds 5/10. Equivalent depth for the app: ';
+    game.textContent = (legacy ? old : '') + label;
+    const fragment = '#chipless-10k-' + bb;
+    shareText = label + '\nhttps://qoo98.github.io/poker-chip-calculator/' + (japanese ? 'ja/' : '') + fragment;
     notice.textContent = '';
     languageLink.hash = fragment;
   }
@@ -150,8 +155,8 @@ if (setup) {
     depth.append(button);
   }
   function openSetup() {
-    const match = /^#chipless-(50|100|200)$/.exec(location.hash);
-    if (match) choose(Number(match[1]));
+    const match = /^#chipless-(10k-)?(50|100|200)$/.exec(location.hash);
+    if (match) choose(Number(match[2]), !match[1]);
     if (match || location.hash === '#chipless') setup.parentElement.scrollIntoView();
   }
   document.querySelector('#invite').onclick = async () => {
@@ -175,9 +180,9 @@ if (setup) {
   setup.hidden = false;
   if (!location.hash.startsWith('#chipless')) {
     const hash = languageLink.hash;
-    choose(100);
+    choose(50);
     languageLink.hash = hash;
-  } else choose(100);
+  } else choose(50);
   openSetup();
   window.addEventListener('hashchange', openSetup);
 }
