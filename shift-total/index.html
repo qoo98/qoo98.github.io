@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-itunes-app" content="app-id=6747566092">
-<title>掛け持ちバイトの週収・勤務時間計算｜3か所まで無料で合計</title>
-<meta name="description" content="開始・終了時刻から休憩を引いて週の実働時間を計算。日をまたぐ勤務にも対応。掛け持ちバイトの週収の目安と合計時間をその場で計算できます。登録不要。">
+<title>掛け持ちバイトの週20時間チェック・週収計算｜3か所まで無料</title>
+<meta name="description" content="時給なしで週20時間までの残りや超過を分単位で確認。開始・終了時刻から休憩を引いて週の実働時間を計算。日をまたぐ勤務にも対応。掛け持ちバイトの週収の目安と合計時間をその場で計算できます。登録不要。">
 <link rel="canonical" href="https://qoo98.github.io/shift-total/">
 <style>
 *{box-sizing:border-box}
@@ -33,7 +33,7 @@ button:disabled{opacity:.55;cursor:default}
 <main>
 <a href="/">Qoo98 アプリ一覧</a>
 <h1>掛け持ちバイトの週収計算</h1>
-<p>勤務先ごとに時給と、休憩を除いた今週の実働時間を入力してください。空欄の行は使いません。</p>
+<p>シフト申請前に、週20時間まであと何分？ 勤務先ごとに同じ週の実働時間を入力してください。休憩を除き、週をまたぐ勤務はその週の分だけ数えます。週収も見る場合は時給を入力してください。</p>
 <form autocomplete="off">
 <details id="helper">
 <summary>出勤・退勤時刻から実働を計算する</summary>
@@ -57,9 +57,9 @@ button:disabled{opacity:.55;cursor:default}
 </table>
 <label style="display:block;padding:10px 0"><input type="checkbox" id="repeat"> 同じシフトで4週間働く場合も計算</label>
 <button type="reset">入力をクリア</button>
-<output aria-live="polite">入力すると週収の目安と合計時間が表示されます。</output>
+<output aria-live="polite">実働時間を入力すると、週20時間との差が表示されます。</output>
 </form>
-<small>時給 × 実働時間の合計を円単位で四捨五入します。4週間分は丸める前の週収を4倍します。割増・手当や税金などの控除は含みません。入力値はこのページ内で計算し、外部に送信しません。</small>
+<small>週20時間は勤務計画の目安です。社会保険の加入条件や法令への適合は判定しません。時給 × 実働時間の合計を円単位で四捨五入します。4週間分は丸める前の週収を4倍します。割増・手当や税金などの控除は含みません。入力値はこのページ内で計算し、外部に送信しません。</small>
 <section>
 <h2>来週からはシフト表でまとめて確認</h2>
 <p id="offer"></p>
@@ -94,6 +94,7 @@ function update() {
   let minutes = 0;
   let weightedMinutes = 0;
   let jobs = 0;
+  let allRates = true;
   result.textContent = initial;
   for (const row of table.rows) {
     const fields = Array.from(row.querySelectorAll('input'));
@@ -105,8 +106,9 @@ function update() {
     if (fields.every(field => !field.value)) continue;
     const [rate,hours,mins] = fields.map(field => Number(field.value));
     const worked = hours * 60 + mins;
-    if (!rate || !worked) {
-      result.textContent = '勤務先' + row.cells[0].textContent + 'の時給と実働時間を入力してください。';
+    if (!rate) allRates = false;
+    if (!worked) {
+      result.textContent = '勤務先' + row.cells[0].textContent + 'の実働時間を入力してください。';
       return;
     }
     minutes += worked;
@@ -119,15 +121,23 @@ function update() {
     return;
   }
   result.textContent = jobs + 'か所合計 · ' + Math.floor(minutes / 60) + '時間' + minutes % 60 + '分';
-  const amount = document.createElement('strong');
-  amount.textContent = '週 ' + Math.round(weightedMinutes / 60).toLocaleString('ja-JP') + '円';
+  const gap = 20 * 60 - minutes;
+  const delta = Math.abs(gap);
+  const span = (delta >= 60 ? Math.floor(delta / 60) + '時間' : '') +
+    (delta % 60 ? delta % 60 + '分' : '');
+  const comparison = document.createElement('div');
+  comparison.textContent = gap === 0 ? '週20時間ちょうど' :
+    gap > 0 ? '週20時間まであと' + span : '週20時間を' + span + '超えます';
+  result.append(comparison);
+  const amount = document.createElement(allRates ? 'strong' : 'div');
+  amount.textContent = allRates ? '週 ' + Math.round(weightedMinutes / 60).toLocaleString('ja-JP') + '円' : '勤務したすべての行に時給を入れると週収も表示します。';
   result.append(amount);
   if (document.querySelector('#repeat').checked) {
     const total = document.createElement('div');
     total.textContent = '同じ勤務を4週間続けた場合（28日間）';
     const gross = document.createElement('strong');
     gross.textContent = Math.round(weightedMinutes * 4 / 60).toLocaleString('ja-JP') + '円';
-    total.append(gross);
+    if (allRates) total.append(gross);
     const duration = minutes * 4;
     total.append(Math.floor(duration / 60) + '時間' + duration % 60 + '分 · 月収とは異なります');
     result.append(total);
