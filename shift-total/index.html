@@ -37,7 +37,7 @@ button:disabled{opacity:.55;cursor:default}
 <form autocomplete="off">
 <details id="helper">
 <summary>出勤・退勤時刻から実働を計算する</summary>
-<small>同じ時間帯で働く日をまとめて計算。退勤が出勤より早い場合は翌日扱いです。</small>
+<small>同じ時間帯で働く日をまとめて計算。平日と休日で時間が違うときは、先に平日分を反映し、休日分を足せます。退勤が出勤より早い場合は翌日扱いです。</small>
 <div class="times">
 <label>出勤<input type="time" id="start"></label>
 <label>退勤<input type="time" id="end"></label>
@@ -47,7 +47,9 @@ button:disabled{opacity:.55;cursor:default}
 </div>
 <p role="status" id="preview"></p>
 <button type="button" class="cta" id="apply" disabled>実働を反映</button>
-<small>反映後に時刻を変えたら、もう一度反映してください。時給は下の表で入力します。</small>
+<button type="button" id="addShift" hidden>別の日の実働を足す</button>
+<button type="button" id="undoShift" hidden>直前の反映を取り消す</button>
+<small>別の日を足すときは、重複する日を含めないでください。時給は下の表で入力します。</small>
 </details>
 <table>
 <thead><tr><th>先</th><th>時給（円）</th><th>時間</th><th>分</th></tr></thead>
@@ -138,7 +140,10 @@ function update() {
 }
 const byId=id=>document.getElementById(id);
 const helper=byId('helper'), apply=byId('apply'), preview=byId('preview');
+const add=byId('addShift'), undo=byId('undoShift');
+let previous=null;
 function calcShift(){
+  add.hidden=true;
   const start=byId('start').valueAsNumber/60000,end=byId('end').valueAsNumber/60000;
   const pause=byId('pause'),days=byId('days');
   const row=table.rows[byId('job').selectedIndex];
@@ -154,18 +159,49 @@ function calcShift(){
   const duration=n=>Math.floor(n/60)+'時間'+n%60+'分';
   preview.textContent=(end<start?'翌日退勤 · ':'')+'1日 '+duration(net)+' ／ 週 '+duration(total);
   apply.disabled=false;
-  return {h,m,total};
+  const current=Number(h.value)*60+Number(m.value);
+  if(current>0 && h.validity.valid && m.validity.valid){
+    add.hidden=false;
+    add.disabled=current+total>168*60;
+    add.textContent=add.disabled?'合計が168時間を超えるため追加できません':'勤務先'+byId('job').value+'に足す（合計'+duration(current+total)+'）';
+  }
+  return {h,m,total,current};
 }
-apply.onclick=()=>{
+function saveShift(sum){
+  if(sum && add.hidden)return;
   const shift=calcShift();
-  if(apply.disabled)return;
-  shift.h.value=Math.floor(shift.total/60);
-  shift.m.value=shift.total%60;
+  if(apply.disabled || (sum && (add.hidden || add.disabled)))return;
+  const {h,m,total,current}=shift;
+  previous={h,m,hours:h.value,mins:m.value};
+  undo.hidden=false;
+  const value=total+(sum?current:0);
+  h.value=Math.floor(value/60);
+  m.value=value%60;
   update();
   calcShift();
-  preview.textContent+='（勤務先'+byId('job').value+'に反映済み）';
+  add.hidden=true;
+  apply.disabled=true;
+  preview.textContent='勤務先'+byId('job').value+'に反映済み · 合計'+h.value+'時間'+m.value+'分';
+}
+apply.onclick=()=>saveShift(false);
+add.onclick=()=>saveShift(true);
+function forget(){previous=null;undo.hidden=true;}
+undo.onclick=()=>{
+  if(!previous)return;
+  const {h,m,hours,mins}=previous;
+  h.value=hours;
+  m.value=mins;
+  forget();
+  update();
+  calcShift();
 };
-form.addEventListener('input',e=>{calcShift();if(!helper.contains(e.target))update()});
+form.addEventListener('input',e=>{
+  const timeEdit=table.contains(e.target) && e.target.closest('td').cellIndex>1;
+  if(timeEdit||e.target===byId('job'))forget();
+  if(timeEdit||helper.contains(e.target))calcShift();
+  if(!helper.contains(e.target))update();
+});
+form.addEventListener('reset',forget);
 form.addEventListener('reset',()=>setTimeout(calcShift,0));
 calcShift();
 form.addEventListener('reset', () => setTimeout(update, 0));
