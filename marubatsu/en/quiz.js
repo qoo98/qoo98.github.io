@@ -24,6 +24,8 @@
   const store = card.querySelector('.cta').parentElement;
   const daily = () => Math.floor((Date.now()+9*3600000)/86400000)*41 % games.length;
   const series=card.hasAttribute('data-series');
+  const heading=document.querySelector('h1');
+  const initialHeading=heading?.textContent;
   let seed, results;
   function render(index) {
     const {old,a,b,open,answer} = games[index];
@@ -49,6 +51,19 @@
             if(round<4) actions.prepend(button('Next puzzle',()=>render((seed+results.length*41)%games.length)));
             else {
               status.textContent+=' First tries: '+results.filter(Boolean).length+'/5!';
+              if(typeof navigator.share==='function'){
+                const score=results.filter(Boolean).length;
+                const text=document.documentElement.lang==='en'
+                  ? 'I got '+score+'/5 on my first tries. Can you beat me?'
+                  : '消える○×、初回正解は5問中'+score+'問。同じ5問で勝負しよう！';
+                actions.prepend(button(document.documentElement.lang==='en'?'Challenge a friend':'友達に挑戦状を送る',async()=>{
+                  try { await navigator.share({text,url}); }
+                  catch(error){
+                    if(error.name!=='AbortError') feedback.textContent=document.documentElement.lang==='en'
+                      ? 'Use Copy challenge link to share.' : '「同じ5問をコピー」から共有できます。';
+                  }
+                }));
+              }
               actions.prepend(button('Play again',route));
             }
           }
@@ -94,7 +109,11 @@
       const fixed=/^#five-([1-9]\d{0,3})$/.exec(location.hash);
       seed=fixed && +fixed[1]<=games.length ? +fixed[1]-1 : (daily()*5)%games.length;
       results=[];
-      if(fixed) document.querySelector('h1').textContent='Vanishing Tic-Tac-Toe · Shared five';
+      const valid=fixed && +fixed[1]<=games.length;
+      const language=document.querySelector('a[hreflang]');
+      if(language) language.hash=valid ? fixed[0] : '';
+      heading.textContent=initialHeading;
+      if(valid) heading.textContent='Vanishing Tic-Tac-Toe · Shared five';
       render(seed);
       return;
     }
